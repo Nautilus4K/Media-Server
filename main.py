@@ -87,15 +87,16 @@ if __name__ == "__main__":
         ssl_manager = None
         if args.ssl:
             if not args.email:
-                parser.error("--email is required when --ssl is enabled (Let's Encrypt requires a contact email).")
+                parser.error("--email is required when --ssl is enabled.")
 
             ssl_manager = SSLManager(domain=args.domain, email=args.email, staging=args.staging)
 
-            console.log(f"[SSL] Ensuring certificate for {args.domain} before starting server...")
-            ssl_manager.ensure_certificate()
+            # Only block if there is no cert at all (very first run).
+            if not ssl_manager.certs_exist():
+                console.log(f"[SSL] No certificate for {args.domain}, requesting one...")
+                ssl_manager.ensure_certificate()
 
-            # Daily 12:00 AM renewal check, with automatic catch-up on
-            # startup if a scheduled check was missed (reboot/power loss).
+            # Background thread: runs the renewal check (catch-up) without blocking startup.
             ssl_manager.start()
 
         console.log(f"Started server at {HOST}:{PORT} using {THREADCOUNT} threads. "
